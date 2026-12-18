@@ -1,0 +1,24 @@
+# Build & IDE artifacts
+build/
+build-*/
+cmake-build-*/
+.idea/
+.cache/
+compile_commands.json
+
+# Profiling & scratch files
+*.ncu-rep
+*.nsys-rep
+*.bin
+NOTES.txt
+
+# OS & Python
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
+.venv/
+
+# Keep verified benchmark telemetry CSVs tracked in Git:
+!results/
+!results/*.csv
