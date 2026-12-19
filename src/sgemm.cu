@@ -66,7 +66,39 @@ __global__ void sgemm_tiled_2d_kernel(SgemmParams params) {
     //        for out-of-bounds `K` or `M/N` coordinates.
     //      - Synchronize, accumulate `kTile` FMAs into `acc`, synchronize again.
     //   3. Bounds-check and write `C[row, col]`.
-    [[maybe_unused]] const int32_t n = params.n;
+    int32_t tx = threadIdx.x;
+    int32_t ty = threadIdx.y;
+
+    constexpr int32_t kTile = SgemmTiledConfig::kBlockDim;
+
+    int32_t row = blockIdx.y * kTile + ty;
+    int32_t col = blockIdx.x * kTile + tx;
+
+    __shared__ float As[kTile][kTile];
+    __shared__ float Bs[kTile][kTile];
+    float acc = 0.0f;
+
+    for (int32_t t {}; t < ceil_div(params.k, kTile); ++t) {
+
+        int32_t a_col = t*kTile + tx; As[ty][tx] = 0.0f;
+        if (row < params.m and a_col < params.k)
+            As[ty][tx] = params.a_ptr[row*params.k + a_col];
+
+        int32_t b_row = t*kTile + ty; Bs[ty][tx] = 0.0f;
+        if (b_row < params.k and col < params.n)
+            Bs[ty][tx] = params.b_ptr[b_row * params.n + col];
+
+        __syncthreads();
+        for (int32_t kk {}; kk < kTile; ++kk)
+            acc += As[ty][kk] * Bs[kk][tx];
+        __syncthreads();
+    }
+    if (row < params.m and col < params.n) {
+        if (params.beta == 0)
+            params.c_ptr[row * params.n + col] = params.alpha * acc;
+        else
+            params.c_ptr[row * params.n + col] = params.alpha * acc + params.beta * params.c_ptr[row * params.n + col];
+    }
 }
 
 // =============================================================================
