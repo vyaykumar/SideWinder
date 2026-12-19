@@ -22,7 +22,21 @@ __global__ void sgemm_naive_kernel(SgemmParams params) {
     //   2. Guard bounds `(row < params.m && col < params.n)`.
     //   3. Accumulate dot product over `kk in [0, params.k)` into a register `acc`.
     //   4. Write `alpha * acc + beta * C[row, col]` (avoid reading C when `beta == 0.0f`).
-    [[maybe_unused]] const int32_t m = params.m;
+    const int32_t row = blockIdx.y * blockDim.y + threadIdx.y;
+    const int32_t col = blockIdx.x * blockDim.x + threadIdx.x;
+
+    if (row >= params.m or col >= params.n) return;
+
+    float acc = 0.0f;
+
+    for (int32_t kk {0}; kk < params.k; ++kk)
+        acc += params.a_ptr[row * params.k + kk] *
+               params.b_ptr[kk * params.n + col];
+
+    if (params.beta == 0)
+        params.c_ptr[row * params.n + col] = params.alpha * acc;
+    else
+        params.c_ptr[row * params.n + col] = params.alpha * acc + params.beta * params.c_ptr[row * params.n + col];
 }
 
 // =============================================================================
